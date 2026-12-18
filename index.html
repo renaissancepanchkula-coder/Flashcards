@@ -79,6 +79,17 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outlin
 .missed span{display:block;color:var(--muted);font-size:.92rem}
 .foot{font-size:.8rem;color:var(--muted)}
 .foot a{color:var(--accent)}
+.lb{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.lb h2{font:700 1.1rem var(--display);margin:0}
+.lb ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;counter-reset:r}
+.lb li{display:flex;justify-content:space-between;gap:12px;padding:6px 10px;border-radius:8px;counter-increment:r}
+.lb li::before{content:counter(r);width:1.6em;color:var(--muted);font-variant-numeric:tabular-nums}
+.lb li span{flex:1}
+.lb li b{font-variant-numeric:tabular-nums}
+.lb li.me{background:var(--accent-soft)}
+.lb .sub{margin:0}
+.lb input{font:inherit;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);flex:2 1 160px;min-width:0}
+.gain{margin:0;background:var(--accent-soft);border-radius:10px;padding:10px 12px;font-size:.95rem}
 .brand{display:flex;align-items:center;gap:8px;color:var(--muted);text-decoration:none;font:600 .9rem var(--body);margin-bottom:10px}
 .brand img{width:28px;height:28px;border-radius:6px;object-fit:contain;background:#fff}
 .brand:hover{color:var(--accent)}
@@ -123,6 +134,17 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outlin
   </div>
 
   <main class="card" id="card" aria-live="polite"><p class="sub">Loading cards…</p></main>
+
+  <section class="lb" id="lb" aria-live="polite">
+    <h2 id="lb-title">This week's top 10</h2>
+    <ol id="lb-list"><li><span class="sub">Loading…</span></li></ol>
+    <p class="sub" id="lb-me"></p>
+    <div id="lb-join" hidden>
+      <p class="sub" style="margin-bottom:8px">Type your first name or a nickname. Please don't use your full name or phone number.</p>
+      <div class="row"><input id="lb-name" maxlength="20" autocomplete="off" placeholder="First name or nickname"><button class="btn" id="lb-save">Join</button></div>
+      <p class="sub" id="lb-err" style="color:var(--bad)" hidden></p>
+    </div>
+  </section>
 
   <p class="foot">Progress is saved on this device only. <button class="link" id="reset">Clear this set's progress</button><span id="reset-ask" hidden> Sure? <button class="link" id="reset-yes">Yes, clear</button> · <button class="link" id="reset-no">Keep it</button></span></p>
 
@@ -255,9 +277,47 @@ function summary(){
   } else h+='<p style="margin:0">Every card right.</p>';
   h+='<div class="row">'+(state.missed.length?'<button class="btn ghost" id="retry">Retry missed cards</button>':"")+'<button class="btn" id="again">Next round</button></div>';
   $("card").innerHTML=h; renderSets();
+  if(!state.retry&&state.mode==="mcq"&&lbName()) lbAdd(state.right).then(g=>{ if(g) $("card").insertAdjacentHTML("afterbegin",g) });
+  else if(!state.retry&&state.mode!=="mcq"&&lbName()) $("card").insertAdjacentHTML("afterbegin",'<p class="gain">Flip cards are for learning. Only MCQ rounds earn leaderboard points.</p>');
   $("again").onclick=start; $("again").focus();
   if(state.missed.length) $("retry").onclick=()=>{
     state.queue=shuffle(state.missed); state.pos=0; state.right=0; state.missed=[]; state.retry=true; show() };
+}
+// ---- weekly leaderboard: 1 point per correct MCQ answer in a first-try round; resets every Monday (India time)
+const LB={url:"https://ozoujcytlhkeyjrpqqdt.supabase.co",key:"sb_publishable_j0297xksQV3bLZEQbjuolQ_uFyOR97H",nameKey:"rc-lb-name",idKey:"rc-lb-id"};
+const lbName=()=>{try{return localStorage.getItem(LB.nameKey)||""}catch(e){return ""}};
+const lbId=()=>{try{let id=localStorage.getItem(LB.idKey);if(!id){id=crypto.randomUUID();localStorage.setItem(LB.idKey,id)}return id}catch(e){return ""}};
+const lbOk=n=>/^[\p{L}][\p{L} .'-]{0,19}$/u.test(n);
+async function lbCall(fn,body){
+  const r=await fetch(LB.url+"/rest/v1/rpc/"+fn,{method:"POST",headers:{"apikey":LB.key,"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(!r.ok) throw new Error(await r.text()); return r.json();
+}
+async function lbShow(){
+  const name=lbName(), label=state.list==="ows"?"One-word":"Idioms";
+  $("lb-title").textContent="This week's top 10 · "+label;
+  $("lb-me").innerHTML=name?"You're on the board as <b>"+esc(name)+"</b>. Every correct MCQ answer earns a point. <button class=\"link\" id=\"lb-change\">Change name</button>"
+    :"Want your name on the board? <button class=\"link\" id=\"lb-start\">Join the leaderboard</button>";
+  const open=()=>{ $("lb-join").hidden=false; $("lb-name").value=lbName(); $("lb-name").focus() };
+  if($("lb-change")) $("lb-change").onclick=open; if($("lb-start")) $("lb-start").onclick=open;
+  try{
+    const rows=await lbCall("lb_top",{p_list:state.list,p_player:lbId()});
+    $("lb-list").innerHTML=rows.length?rows.map(r=>'<li'+(r.is_me?' class="me"':'')+'><span>'+esc(r.name)+'</span><b>'+r.points+'</b></li>').join("")
+      :'<li><span class="sub">No scores yet this week. Finish an MCQ round to be first.</span></li>';
+  }catch(e){ $("lb-list").innerHTML='<li><span class="sub">The leaderboard could not load just now.</span></li>' }
+}
+$("lb-save").onclick=()=>{
+  const n=$("lb-name").value.trim().replace(/\s+/g," ");
+  if(!lbOk(n)){ $("lb-err").textContent="Use letters only, up to 20, like Aarav or Riya S."; $("lb-err").hidden=false; return }
+  try{ localStorage.setItem(LB.nameKey,n) }catch(e){}
+  lbId(); $("lb-err").hidden=true; $("lb-join").hidden=true;
+  lbCall("lb_rename",{p_player:lbId(),p_name:n}).catch(()=>{}).finally(lbShow);
+};
+$("lb-name").onkeydown=e=>{ if(e.key==="Enter") $("lb-save").click() };
+async function lbAdd(points){
+  if(!lbName()||points<1) return "";
+  try{ const total=await lbCall("lb_add",{p_player:lbId(),p_name:lbName(),p_list:state.list,p_points:points}); lbShow();
+       return '<p class="gain">+'+points+' on this week\'s leaderboard. Your total: <b>'+total+'</b></p>' }
+  catch(e){ return "" }
 }
 function start(){ if(state.set>=setCount()) state.set=0; renderSets(); buildRound(); tally(); show() }
 
@@ -268,6 +328,7 @@ async function load(list){
 }
 async function choose(list){
   state.list=list; state.set=0;
+  lbShow();
   document.querySelectorAll("[data-list]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.list===list));
   $("sets-label").textContent=list==="ows"?"Choose a set of one-word substitutions":"Choose a set of idioms";
   try{ await load(list); start() }
