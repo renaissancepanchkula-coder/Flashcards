@@ -3,7 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OWS & Idioms Flashcards</title>
+<title>OWS & Idioms Flashcards | Renaissance Coaching</title>
+<meta name="description" content="Free practice for one-word substitutions and idioms asked in SSC papers, useful for NDA, CDS and CUET English. MCQ and flip cards in sets of 250, by Renaissance Coaching, Panchkula.">
+<meta property="og:title" content="OWS & Idioms Flashcards | Renaissance Coaching">
+<meta property="og:description" content="Free MCQ and flip-card practice for one-word substitutions and idioms, in sets of 250.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://renaissancepanchkula-coder.github.io/flashcards/">
+<meta property="og:image" content="https://renaissancepanchkula-coder.github.io/og.png">
+<link rel="canonical" href="https://renaissancepanchkula-coder.github.io/flashcards/">
+<link rel="icon" href="https://renaissancepanchkula-coder.github.io/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
 /* Layout: one narrow column, like a single exam card on a desk; list and set pickers above, card in the middle. */
@@ -70,6 +78,14 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outlin
 .missed li{border-left:3px solid var(--bad);padding-left:12px}
 .missed span{display:block;color:var(--muted);font-size:.92rem}
 .foot{font-size:.8rem;color:var(--muted)}
+.foot a{color:var(--accent)}
+.brand{display:flex;align-items:center;gap:8px;color:var(--muted);text-decoration:none;font:600 .9rem var(--body);margin-bottom:10px}
+.brand img{width:28px;height:28px;border-radius:6px;object-fit:contain;background:#fff}
+.brand:hover{color:var(--accent)}
+.cta{border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:10px}
+.cta p{margin:0;color:var(--muted);font-size:.95rem}
+.cta .row{margin-top:0}
+.cta a.btn{text-align:center;text-decoration:none}
 .link{background:none;border:0;padding:0;color:var(--accent);font:inherit;text-decoration:underline;cursor:pointer}
 </style>
 <style>[hidden]{display:none!important}</style>
@@ -77,8 +93,9 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outlin
 <body>
 <div class="wrap">
   <header>
+    <a class="brand" href="https://renaissancepanchkula-coder.github.io/"><img src="https://renaissancepanchkula-coder.github.io/favicon.png" alt="" width="28" height="28">Renaissance Coaching, Panchkula</a>
     <h1>OWS &amp; Idioms Flashcards</h1>
-    <p class="sub">Every one-word substitution and idiom asked in SSC papers, in sets of 250. Pick the set you have learned and practise it.</p>
+    <p class="sub">One-word substitutions and idioms asked in SSC papers, useful for NDA, CDS and CUET English too. They come in sets of 250. Pick the set you have learned and practise it.</p>
   </header>
 
   <div class="controls">
@@ -108,6 +125,15 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outlin
   <main class="card" id="card" aria-live="polite"><p class="sub">Loading cards…</p></main>
 
   <p class="foot">Progress is saved on this device only. <button class="link" id="reset">Clear this set's progress</button><span id="reset-ask" hidden> Sure? <button class="link" id="reset-yes">Yes, clear</button> · <button class="link" id="reset-no">Keep it</button></span></p>
+
+  <footer class="cta">
+    <p>Preparing for NDA, CDS, CUET or the CBSE boards? Learn English with Sonal Ma'am at Renaissance Coaching, Sector 20, Panchkula.</p>
+    <div class="row">
+      <a class="btn" href="https://wa.me/917307109154?text=Hi%2C%20I%20found%20you%20through%20the%20flashcards.%20I%27d%20like%20to%20know%20about%20your%20English%20classes." target="_blank" rel="noopener">Ask on WhatsApp</a>
+      <a class="btn ghost" href="https://renaissancepanchkula-coder.github.io/">Visit our website</a>
+    </div>
+    <p class="foot"><a href="https://www.instagram.com/renaissance_coaching/" target="_blank" rel="noopener">Instagram</a> · <a href="https://www.youtube.com/@renaissance_coaching" target="_blank" rel="noopener">YouTube</a></p>
+  </footer>
 </div>
 
 <script>
@@ -178,6 +204,7 @@ function wrongOptions(card,q){
     for(const c of shuffle(inSet(state.set))){
       if(out.length===3) break;
       if(c.sn===card.sn||norm(c.term)===norm(card.term)) continue;
+      if(card.g&&c.g===card.g) continue; // same meaning group: would be a second right answer
       if(avoidLast&&last.has(c.sn)) continue;
       const k=norm(q.text(c)); if(seen.has(k)) continue;
       seen.add(k); out.push(c);
@@ -237,7 +264,7 @@ function start(){ if(state.set>=setCount()) state.set=0; renderSets(); buildRoun
 async function load(list){
   if(LISTS[list].cards) return;
   const rows=await (await fetch(LISTS[list].file)).json();
-  LISTS[list].cards=rows.map(r=>({sn:r[0],term:r[1],mean:r[2],n:r[3]||0})).sort((x,y)=>x.sn-y.sn);
+  LISTS[list].cards=rows.map(r=>({sn:r[0],term:r[1],mean:r[2],n:r[3]||0,g:r[4]||""})).sort((x,y)=>x.sn-y.sn);
 }
 async function choose(list){
   state.list=list; state.set=0;
